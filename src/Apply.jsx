@@ -8,26 +8,30 @@ const cleanPhone = (v) => bnDigits(v).replace(/[\s-]/g, '')
 
 const EMPTY = { name: '', college: '', batch_name: '', phone: '', guardian_phone: '', address: '', website: '' }
 
-// Asol karon bujhiye bole (age shob error e "internet check koro" dekhato)
+// Explain the real cause of an error in plain English
 function explain(ex) {
   const msg = String(ex?.message || ex || '')
   const low = msg.toLowerCase()
   const code = String(ex?.code || ex?.statusCode || '')
   if (low.includes('failed to fetch') || low.includes('networkerror') || low.includes('load failed'))
-    return 'Internet ba server e connect hocche na. Internet check kore abar try koro.'
+    return 'Could not connect to the server. Please check your internet connection and try again.'
   if (code === 'PGRST205' || code === '42P01' || low.includes('could not find the table') || low.includes('does not exist'))
-    return 'Setup baki: Supabase e applications.sql run kora hoy nai. (Admin ke janao) [' + msg + ']'
+    return 'Setup incomplete: the database table is missing. Please contact the admin. [' + msg + ']'
   if (low.includes('bucket not found'))
-    return 'Setup baki: student-photos bucket nai. (Admin ke janao)'
+    return 'Setup incomplete: the photo storage is missing. Please contact the admin.'
   if (code === '42501' || code === '403' || low.includes('row-level security') || low.includes('violates row-level'))
-    return 'Permission nai: Supabase policy thik kora hoy nai. (Admin ke janao) [' + msg + ']'
+    return 'Permission denied: the database rules are not set up correctly. Please contact the admin. [' + msg + ']'
+  if (low.includes('phones_differ'))
+    return 'Student and guardian phone numbers must be different.'
+  if (low.includes('photo_required'))
+    return 'A profile picture is required.'
   if (code === '23514' || low.includes('check constraint'))
-    return 'Kono ekta tothyo thik format e nai. Phone number 11 digit (01XXXXXXXXX) kore abar dekho. [' + msg + ']'
+    return 'Some information is in the wrong format. Phone numbers must be 11 digits (01XXXXXXXXX). [' + msg + ']'
   if (low.includes('mime') || low.includes('file size') || low.includes('too large') || code === '413')
-    return 'Chobi ta upload hoy nai. Chhoto (5MB er niche) JPG/PNG chobi dao, na hole chobi chhara submit koro.'
+    return 'The photo could not be uploaded. Please choose a JPG or PNG image under 5 MB.'
   if (low.includes('invalid api key') || low.includes('apikey') || low.includes('jwt'))
-    return 'Site setup bhul: VITE_SUPABASE_ANON_KEY thik na. (Admin ke janao)'
-  return 'Submit hoy nai: ' + msg
+    return 'Site configuration error: the API key is invalid. Please contact the admin.'
+  return 'Submission failed: ' + msg
 }
 
 export default function Apply() {
@@ -42,8 +46,8 @@ export default function Apply() {
   function pick(e) {
     const p = e.target.files?.[0]
     if (!p) return
-    if (!p.type.startsWith('image/')) { setErr('Shudhu chobi (image) upload korte parbe.'); return }
-    if (p.size > 5 * 1024 * 1024) { setErr('Chobi 5MB er choto hote hobe.'); return }
+    if (!p.type.startsWith('image/')) { setErr('Please upload an image file only.'); return }
+    if (p.size > 5 * 1024 * 1024) { setErr('The image must be smaller than 5 MB.'); return }
     setErr(''); setFile(p); setPreview(URL.createObjectURL(p))
   }
 
@@ -55,9 +59,11 @@ export default function Apply() {
       name: f.name.trim(), college: f.college.trim() || null, batch_name: f.batch_name.trim() || null,
       phone: cleanPhone(f.phone), guardian_phone: cleanPhone(f.guardian_phone), address: f.address.trim() || null,
     }
-    if (row.name.length < 2) return setErr('Tomar nam likho.')
-    if (!PHONE.test(row.phone)) return setErr('Student er phone number 11 digit hote hobe (01XXXXXXXXX).')
-    if (!PHONE.test(row.guardian_phone)) return setErr('Guardian er phone number 11 digit hote hobe (01XXXXXXXXX).')
+    if (row.name.length < 2) return setErr('Please enter your full name.')
+    if (!PHONE.test(row.phone)) return setErr('Student phone number must be 11 digits (01XXXXXXXXX).')
+    if (!PHONE.test(row.guardian_phone)) return setErr('Guardian phone number must be 11 digits (01XXXXXXXXX).')
+    if (row.phone === row.guardian_phone) return setErr('Student and guardian phone numbers must be different. Please enter the guardian\'s own number.')
+    if (!file) return setErr('A profile picture is required. Please upload your photo.')
 
     setBusy(true)
     try {
@@ -86,8 +92,8 @@ export default function Apply() {
 
       {done ? (
         <div className="card space-y-3">
-          <p className="okmsg">Submit hoyeche! Admin check kore approve korle tomar ID toiri hobe.</p>
-          <button className="btn-ghost" onClick={() => setDone(false)}>Aro ekjon er form fillup koro</button>
+          <p className="okmsg">Your application has been submitted! Your student ID will be created once the admin reviews and approves it.</p>
+          <button className="btn-ghost" onClick={() => setDone(false)}>Submit another application</button>
         </div>
       ) : (
         <form onSubmit={submit} className="card space-y-3" noValidate>
@@ -97,7 +103,7 @@ export default function Apply() {
               ? <img src={preview} alt="Preview" className="h-16 w-16 rounded-full object-cover" />
               : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 text-xl font-bold text-indigo-700">{f.name.trim()[0]?.toUpperCase() || '?'}</span>}
             <div>
-              <label className="label" htmlFor="ph">Profile picture (optional)</label>
+              <label className="label" htmlFor="ph">Profile picture *</label>
               <input id="ph" type="file" accept="image/*" onChange={pick} className="text-sm" />
             </div>
           </div>
@@ -110,7 +116,7 @@ export default function Apply() {
           </div>
           <div><label className="label" htmlFor="ad">Address</label><input id="ad" className="input" maxLength={250} value={f.address} onChange={set('address')} /></div>
           <input value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }} />
-          <button className="btn w-full" disabled={busy}>{busy ? 'Submitting…' : 'Submit'}</button>
+          <button className="btn w-full" disabled={busy}>{busy ? 'Submitting…' : 'Submit application'}</button>
         </form>
       )}
     </main>
