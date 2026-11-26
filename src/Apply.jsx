@@ -8,6 +8,28 @@ const cleanPhone = (v) => bnDigits(v).replace(/[\s-]/g, '')
 
 const EMPTY = { name: '', college: '', batch_name: '', phone: '', guardian_phone: '', address: '', website: '' }
 
+// Asol karon bujhiye bole (age shob error e "internet check koro" dekhato)
+function explain(ex) {
+  const msg = String(ex?.message || ex || '')
+  const low = msg.toLowerCase()
+  const code = String(ex?.code || ex?.statusCode || '')
+  if (low.includes('failed to fetch') || low.includes('networkerror') || low.includes('load failed'))
+    return 'Internet ba server e connect hocche na. Internet check kore abar try koro.'
+  if (code === 'PGRST205' || code === '42P01' || low.includes('could not find the table') || low.includes('does not exist'))
+    return 'Setup baki: Supabase e applications.sql run kora hoy nai. (Admin ke janao) [' + msg + ']'
+  if (low.includes('bucket not found'))
+    return 'Setup baki: student-photos bucket nai. (Admin ke janao)'
+  if (code === '42501' || code === '403' || low.includes('row-level security') || low.includes('violates row-level'))
+    return 'Permission nai: Supabase policy thik kora hoy nai. (Admin ke janao) [' + msg + ']'
+  if (code === '23514' || low.includes('check constraint'))
+    return 'Kono ekta tothyo thik format e nai. Phone number 11 digit (01XXXXXXXXX) kore abar dekho. [' + msg + ']'
+  if (low.includes('mime') || low.includes('file size') || low.includes('too large') || code === '413')
+    return 'Chobi ta upload hoy nai. Chhoto (5MB er niche) JPG/PNG chobi dao, na hole chobi chhara submit koro.'
+  if (low.includes('invalid api key') || low.includes('apikey') || low.includes('jwt'))
+    return 'Site setup bhul: VITE_SUPABASE_ANON_KEY thik na. (Admin ke janao)'
+  return 'Submit hoy nai: ' + msg
+}
+
 export default function Apply() {
   const [f, setF] = useState(EMPTY)
   const [file, setFile] = useState(null)
@@ -49,8 +71,9 @@ export default function Apply() {
       const { error } = await supabase.from('student_applications').insert(row)
       if (error) throw error
       setDone(true); setF(EMPTY); setFile(null); setPreview('')
-    } catch {
-      setErr('Submit hoy nai. Internet check kore abar try koro.')
+    } catch (ex) {
+      console.error('Submit error:', ex)
+      setErr(explain(ex))
     } finally { setBusy(false) }
   }
 

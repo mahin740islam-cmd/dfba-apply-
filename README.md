@@ -14,3 +14,9 @@ Form submit korle data Supabase `student_applications` table e jay, admin site e
 4. Deploy. Site name pochondomoto change koro (jemon `dfba-apply`) -> link: `https://dfba-apply.netlify.app`
 
 Eta student der dao. Admin site er link kokhono dio na.
+
+## Submit hocche na? (checklist)
+1. Supabase SQL Editor e admin folder er `supabase/fix-all.sql` run korso?
+2. Netlify (apply site) -> Site configuration -> Environment variables e `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` ache? (env dile **Clear cache and deploy site** korte hobe)
+3. Netlify -> Project visibility = **Public** (Private thakle student ra form-i dekhte pabe na).
+4. Form e ekhon asol error likha ashbe, sheta dekhe upore er kono ekta thik koro.
