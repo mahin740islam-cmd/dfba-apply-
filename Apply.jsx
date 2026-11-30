@@ -9,6 +9,30 @@ const cleanPhone = (v) => bnDigits(v).replace(/[\s-]/g, '')
 
 const EMPTY = { name: '', college: '', branch: '', version: '', level: '', batch_year: '', phone: '', guardian_phone: '', address: '', website: '' }
 
+// Asol karon bujhiye bole (age shob error e "internet check koro" dekhato)
+function explain(ex) {
+  const msg = String(ex?.message || ex || '')
+  const low = msg.toLowerCase()
+  const code = String(ex?.code || ex?.statusCode || '')
+  if (low.includes('failed to fetch') || low.includes('networkerror') || low.includes('load failed'))
+    return 'Internet ba server e connect hocche na. Internet check kore abar try koro.'
+  if (code === 'PGRST205' || code === '42P01' || low.includes('could not find the table') || low.includes('does not exist'))
+    return 'Setup baki: Supabase e applications.sql run kora hoy nai. (Admin ke janao) [' + msg + ']'
+  if (low.includes('bucket not found'))
+    return 'Setup baki: student-photos bucket nai. (Admin ke janao)'
+  if (code === '42501' || code === '403' || low.includes('row-level security') || low.includes('violates row-level'))
+    return 'Permission nai: Supabase policy thik kora hoy nai. (Admin ke janao) [' + msg + ']'
+  if (code === '23514' || low.includes('check constraint'))
+    return 'Kono ekta tothyo thik format e nai. Phone number 11 digit (01XXXXXXXXX) kore abar dekho. [' + msg + ']'
+  if (code === 'PGRST204' || low.includes("could not find the '"))
+    return 'Setup baki: Supabase e branch-version-level.sql run kora hoy nai. (Admin ke janao) [' + msg + ']'
+  if (low.includes('mime') || low.includes('file size') || low.includes('too large') || code === '413')
+    return 'Chobi ta upload hoy nai. Chhoto (5MB er niche) JPG/PNG chobi dao.'
+  if (low.includes('invalid api key') || low.includes('apikey') || low.includes('jwt'))
+    return 'Site setup bhul: VITE_SUPABASE_ANON_KEY thik na. (Admin ke janao)'
+  return 'Submit hoy nai: ' + msg
+}
+
 export default function Apply() {
   const [f, setF] = useState(EMPTY)
   const [file, setFile] = useState(null)
@@ -37,6 +61,9 @@ export default function Apply() {
       phone: cleanPhone(f.phone), guardian_phone: cleanPhone(f.guardian_phone), address: f.address.trim() || null,
     }
     if (row.name.length < 2) return setErr('Tomar nam likho.')
+    if (!file) return setErr('Profile picture upload koro.')
+    if (!row.college) return setErr('College / School er nam likho.')
+    if (!row.address) return setErr('Address likho.')
     if (!row.branch) return setErr('Branch select koro (শাখা).')
     if (!row.version) return setErr('Version select koro (Bangla / English).')
     if (!row.level) return setErr('HSC naki SSC select koro.')
@@ -56,8 +83,9 @@ export default function Apply() {
       const { error } = await supabase.from('student_applications').insert(row)
       if (error) throw error
       setDone(true); setF(EMPTY); setFile(null); setPreview('')
-    } catch {
-      setErr('Submit hoy nai. Internet check kore abar try koro.')
+    } catch (ex) {
+      console.error('Submit error:', ex)
+      setErr(explain(ex))
     } finally { setBusy(false) }
   }
 
@@ -81,12 +109,12 @@ export default function Apply() {
               ? <img src={preview} alt="Preview" className="h-16 w-16 rounded-full object-cover" />
               : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 text-xl font-bold text-indigo-700">{f.name.trim()[0]?.toUpperCase() || '?'}</span>}
             <div>
-              <label className="label" htmlFor="ph">Profile picture (optional)</label>
+              <label className="label" htmlFor="ph">Profile picture *</label>
               <input id="ph" type="file" accept="image/*" onChange={pick} className="text-sm" />
             </div>
           </div>
           <div><label className="label" htmlFor="nm">Full name *</label><input id="nm" className="input" required maxLength={100} autoComplete="name" value={f.name} onChange={set('name')} /></div>
-          <div><label className="label" htmlFor="cl">College / School</label><input id="cl" className="input" maxLength={150} value={f.college} onChange={set('college')} /></div>
+          <div><label className="label" htmlFor="cl">College / School *</label><input id="cl" className="input" maxLength={150} value={f.college} onChange={set('college')} /></div>
           <div>
             <label className="label" htmlFor="br">Branch / শাখা *</label>
             <select id="br" className="input" value={f.branch} onChange={set('branch')}>
@@ -122,9 +150,9 @@ export default function Apply() {
             <div><label className="label" htmlFor="sp">Student phone *</label><input id="sp" className="input" inputMode="tel" maxLength={14} placeholder="01XXXXXXXXX" value={f.phone} onChange={set('phone')} /></div>
             <div><label className="label" htmlFor="gp">Guardian phone *</label><input id="gp" className="input" inputMode="tel" maxLength={14} placeholder="01XXXXXXXXX" value={f.guardian_phone} onChange={set('guardian_phone')} /></div>
           </div>
-          <div><label className="label" htmlFor="ad">Address</label><input id="ad" className="input" maxLength={250} value={f.address} onChange={set('address')} /></div>
+          <div><label className="label" htmlFor="ad">Address *</label><input id="ad" className="input" maxLength={250} value={f.address} onChange={set('address')} /></div>
           <input value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }} />
-          <button className="btn w-full" disabled={busy}>{busy ? 'Submitting…' : 'Submit'}</button>
+          <button className="btn w-full" disabled={busy}>{busy ? 'Submitting…' : 'Submit application'}</button>
         </form>
       )}
     </main>

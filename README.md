@@ -18,3 +18,9 @@ Eta student der dao. Admin site er link kokhono dio na.
 ## Notun field (Branch / Version / HSC-SSC / Batch year)
 Form e ekhon Branch, Version, HSC/SSC ar Batch year ache. Er jonno Supabase SQL Editor e
 `branch-version-level.sql` file ta ekbar Run korte hobe (admin zip-eo ekta copy ache: supabase/branch-version-level.sql).
+
+## Submit hocche na? (checklist)
+1. Supabase SQL Editor e `branch-version-level.sql` (ar age `applications.sql`) run korso?
+2. Cloudflare/Netlify e `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` ache? (env dile abar deploy korte hobe)
+3. Site public? (Private thakle student ra form-i dekhte pabe na.)
+4. Form e ekhon asol error likha ashbe, sheta dekhe upore er kono ekta thik koro.
